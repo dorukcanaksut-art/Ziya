@@ -1,0 +1,360 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ziya Control</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #10141d;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 600px;
+  margin: auto;
+}
+
+h1 {
+  text-align: center;
+  color: #54e6a5;
+}
+
+.subtitle {
+  text-align: center;
+  color: #aaa;
+}
+
+.panel {
+  background: #1c2432;
+  padding: 16px;
+  border-radius: 16px;
+  margin-top: 18px;
+}
+
+.screen {
+  background: #020b06;
+  border: 3px solid #34483c;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  image-rendering: pixelated;
+  background: black;
+  touch-action: none;
+  border: 1px solid #54e6a5;
+  cursor: crosshair;
+}
+
+button, input {
+  border: none;
+  border-radius: 9px;
+  padding: 12px;
+  font-size: 15px;
+}
+
+button {
+  background: #29384a;
+  color: white;
+  cursor: pointer;
+}
+
+button:active {
+  background: #54a980;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.faces {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+input {
+  width: 100%;
+  margin-top: 10px;
+  background: #10141d;
+  color: white;
+  border: 1px solid #526174;
+}
+
+.send {
+  width: 100%;
+  margin-top: 14px;
+  background: #168653;
+  font-weight: bold;
+}
+
+.note {
+  color: #b9c4d2;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🤖 ZIYA CONTROL</h1>
+<p class="subtitle">Uzaktan OLED kontrol paneli</p>
+
+<div class="panel">
+
+<h3>OLED ÇİZİM ALANI</h3>
+
+<div class="screen">
+<canvas id="oled" width="128" height="64"></canvas>
+</div>
+
+<p class="note">
+128 × 64 piksel OLED önizlemesi
+</p>
+
+<div class="tools">
+
+<button onclick="setTool('pen')">✏️ Kalem</button>
+<button onclick="setTool('eraser')">🧽 Silgi</button>
+<button onclick="clearScreen()">🗑️ Temizle</button>
+<button onclick="downloadImage()">💾 İndir</button>
+
+</div>
+
+</div>
+
+<div class="panel">
+
+<h3>HAZIR İFADELER</h3>
+
+<div class="faces">
+<button onclick="face('normal')">Normal</button>
+<button onclick="face('happy')">Mutlu</button>
+<button onclick="face('sad')">Üzgün</button>
+<button onclick="face('angry')">Kızgın</button>
+<button onclick="face('love')">Aşk</button>
+<button onclick="face('surprise')">Şaşkın</button>
+</div>
+
+</div>
+
+<div class="panel">
+
+<h3>OLED'E YAZI YAZ</h3>
+
+<input id="message" maxlength="80"
+placeholder="Ziya'ya bir mesaj yaz...">
+
+<button class="send" onclick="writeText()">
+Yazıyı çizim alanına ekle
+</button>
+
+</div>
+
+<div class="panel">
+
+<h3>UZAKTAN GÖNDER</h3>
+
+<p class="note">
+Çizimini hazırladıktan sonra OLED'e gönderebileceksin.
+İnternet üzerinden gönderim bağlantısını bir sonraki aşamada
+NodeMCU ve bulut sistemiyle kuracağız.
+</p>
+
+<button class="send" onclick="sendDrawing()">
+📡 OLED'E GÖNDER
+</button>
+
+</div>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("oled");
+const ctx = canvas.getContext("2d");
+
+let drawing = false;
+let tool = "pen";
+
+ctx.fillStyle = "black";
+ctx.fillRect(0, 0, 128, 64);
+
+function setTool(value) {
+  tool = value;
+}
+
+function position(e) {
+  const rect = canvas.getBoundingClientRect();
+
+  return {
+    x: Math.floor((e.clientX - rect.left) * 128 / rect.width),
+    y: Math.floor((e.clientY - rect.top) * 64 / rect.height)
+  };
+}
+
+function draw(e) {
+  if (!drawing) return;
+
+  const p = position(e);
+
+  ctx.fillStyle = tool === "pen" ? "white" : "black";
+
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+canvas.addEventListener("pointerdown", e => {
+  drawing = true;
+  canvas.setPointerCapture(e.pointerId);
+  draw(e);
+});
+
+canvas.addEventListener("pointermove", draw);
+
+canvas.addEventListener("pointerup", () => {
+  drawing = false;
+});
+
+canvas.addEventListener("pointercancel", () => {
+  drawing = false;
+});
+
+function clearScreen() {
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, 128, 64);
+}
+
+function face(type) {
+
+  clearScreen();
+
+  ctx.strokeStyle = "white";
+  ctx.fillStyle = "white";
+  ctx.lineWidth = 2;
+
+  if (type === "normal") {
+    ctx.strokeRect(20, 18, 35, 28);
+    ctx.strokeRect(73, 18, 35, 28);
+    ctx.fillRect(34, 28, 8, 8);
+    ctx.fillRect(86, 28, 8, 8);
+  }
+
+  if (type === "happy") {
+    ctx.beginPath();
+    ctx.arc(38, 35, 14, Math.PI, 0);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(90, 35, 14, Math.PI, 0);
+    ctx.stroke();
+  }
+
+  if (type === "sad") {
+    ctx.beginPath();
+    ctx.moveTo(20, 25);
+    ctx.lineTo(38, 38);
+    ctx.lineTo(55, 25);
+    ctx.moveTo(73, 25);
+    ctx.lineTo(90, 38);
+    ctx.lineTo(108, 25);
+    ctx.stroke();
+  }
+
+  if (type === "angry") {
+    ctx.beginPath();
+    ctx.moveTo(20, 15);
+    ctx.lineTo(55, 30);
+    ctx.moveTo(73, 30);
+    ctx.lineTo(108, 15);
+    ctx.stroke();
+
+    ctx.fillRect(27, 32, 25, 8);
+    ctx.fillRect(76, 32, 25, 8);
+  }
+
+  if (type === "love") {
+    function heart(x, y) {
+      ctx.font = "30px Arial";
+      ctx.fillText("♥", x, y);
+    }
+    heart(22, 43);
+    heart(74, 43);
+  }
+
+  if (type === "surprise") {
+    ctx.beginPath();
+    ctx.arc(38, 30, 13, 0, Math.PI * 2);
+    ctx.arc(90, 30, 13, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillRect(35, 27, 6, 6);
+    ctx.fillRect(87, 27, 6, 6);
+  }
+}
+
+function writeText() {
+  const value = document.getElementById("message").value;
+
+  if (!value.trim()) return;
+
+  ctx.fillStyle = "white";
+  ctx.font = "8px monospace";
+
+  const words = value.split(" ");
+  let line = "";
+  let y = 12;
+
+  for (const word of words) {
+    const test = line ? line + " " + word : word;
+
+    if (test.length > 21) {
+      ctx.fillText(line, 1, y);
+      line = word;
+      y += 11;
+    } else {
+      line = test;
+    }
+  }
+
+  if (y <= 64) {
+    ctx.fillText(line, 1, y);
+  }
+}
+
+function downloadImage() {
+  const link = document.createElement("a");
+  link.download = "ziya-oled.png";
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}
+
+function sendDrawing() {
+  alert("OLED internet bağlantısını bir sonraki aşamada kuracağız!");
+}
+
+</script>
+
+</body>
+</html>
